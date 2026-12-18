@@ -6,7 +6,7 @@ import types
 
 import numpy as np
 import pytest
-from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtCore import QEvent, QPointF, Qt
 from PyQt6.QtTest import QTest
 
 from support import (
@@ -754,6 +754,101 @@ def test_drawing_a_gradient_places_it_on_the_image(driver):
     assert driver.viewer.tool == "gradient"
     window.gradient_checkbox.setChecked(False)
     assert not window.gradient_edit_button.isChecked() and driver.viewer.tool == "lasso"
+
+
+def key(driver, key, event_type) -> None:
+    """
+    Press or release a modifier ``key`` in the window. QTest's key events
+    leave Qt's application-wide modifier state as it was; a key event sent
+    directly would leave the key recorded as held for later tests, whose
+    simulated mouse moves would then carry it.
+    """
+    if event_type == QEvent.Type.KeyPress:
+        QTest.keyPress(driver.window, key)
+    else:
+        QTest.keyRelease(driver.window, key)
+    driver.app.processEvents()
+
+
+def hover_holding(driver, px: float, py: float, modifiers):
+    """Move the pointer to (px, py) with ``modifiers`` held, and return the cursor."""
+    from PyQt6.QtGui import QMouseEvent
+    from PyQt6.QtWidgets import QApplication
+
+    viewport = driver.viewer.viewport()
+    position = QPointF(driver.viewport_pos(px, py))
+    event = QMouseEvent(
+        QEvent.Type.MouseMove,
+        position,
+        QPointF(viewport.mapToGlobal(position.toPoint())),
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.NoButton,
+        modifiers,
+    )
+    QApplication.sendEvent(viewport, event)
+    driver.app.processEvents()
+    return viewport.cursor().shape()
+
+
+def viewer_cursor(driver):
+    return driver.viewer.viewport().cursor().shape()
+
+
+def test_holding_shift_shows_a_crosshair_for_picking_a_pixel(driver):
+    cross, hand = Qt.CursorShape.CrossCursor, Qt.CursorShape.OpenHandCursor
+    assert driver.viewer.tool == "pan"
+    assert cursor_at(driver, 100, 80) == hand
+    key(driver, Qt.Key.Key_Shift, QEvent.Type.KeyPress)
+    assert viewer_cursor(driver) == cross
+    # The pan key wins: Shift with it pans rather than picks.
+    key(driver, Qt.Key.Key_Control, QEvent.Type.KeyPress)
+    assert viewer_cursor(driver) == hand
+    key(driver, Qt.Key.Key_Control, QEvent.Type.KeyRelease)
+    assert viewer_cursor(driver) == cross
+    key(driver, Qt.Key.Key_Shift, QEvent.Type.KeyRelease)
+    assert viewer_cursor(driver) == hand
+    # Shift held while the pointer moves, pressed over another window.
+    assert hover_holding(driver, 110, 90, Qt.KeyboardModifier.ShiftModifier) == cross
+    assert hover_holding(driver, 120, 90, Qt.KeyboardModifier.NoModifier) == hand
+
+
+def test_holding_shift_hides_the_brush_outline(driver):
+    window = driver.window
+    window.painted_checkbox.setChecked(True)
+    window.brush_button.click()
+    driver.hover(100, 80)
+    assert driver.viewer._hover is not None
+    key(driver, Qt.Key.Key_Shift, QEvent.Type.KeyPress)
+    assert driver.viewer._hover is None
+    assert viewer_cursor(driver) == Qt.CursorShape.CrossCursor
+    key(driver, Qt.Key.Key_Shift, QEvent.Type.KeyRelease)
+    assert driver.viewer._hover is not None
+
+
+def test_holding_shift_over_a_gradient_handle_shows_a_crosshair(driver):
+    window = driver.window
+    window.gradient_checkbox.setChecked(True)
+    window.gradient_edit_button.click()
+    (cx, cy), _end = gradient_preview_points(driver)
+    assert cursor_at(driver, cx, cy) == Qt.CursorShape.OpenHandCursor
+    assert driver.viewer._gradient_hover == "move"
+    key(driver, Qt.Key.Key_Shift, QEvent.Type.KeyPress)
+    assert viewer_cursor(driver) == Qt.CursorShape.CrossCursor
+    assert driver.viewer._gradient_hover is None
+    key(driver, Qt.Key.Key_Shift, QEvent.Type.KeyRelease)
+    assert viewer_cursor(driver) == Qt.CursorShape.OpenHandCursor
+    assert driver.viewer._gradient_hover == "move"
+
+
+def test_pick_from_image_shows_a_crosshair_until_the_pick(driver):
+    window = driver.window
+    window.color_checkbox.setChecked(True)
+    assert cursor_at(driver, 100, 80) == Qt.CursorShape.OpenHandCursor
+    window.pick_hue_button.click()
+    assert viewer_cursor(driver) == Qt.CursorShape.CrossCursor
+    driver.click(100, 80)
+    assert not window.pick_hue_button.isChecked()
+    assert viewer_cursor(driver) == Qt.CursorShape.OpenHandCursor
 
 
 def test_dragging_the_handles_moves_and_resizes_a_radial_gradient(driver):

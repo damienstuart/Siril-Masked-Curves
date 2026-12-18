@@ -1959,6 +1959,9 @@ class ZoomPreview(QWidget):
     # Held, left-drag pans with any tool. Qt reports the Command key on macOS
     # as the Control modifier, so this is Command on macOS and Ctrl elsewhere.
     PAN_MODIFIER = Qt.KeyboardModifier.ControlModifier
+    # Held while clicking, it picks the pixel under the pointer (a curve
+    # point at its value) instead of using the tool.
+    PICK_MODIFIER = Qt.KeyboardModifier.ShiftModifier
 
     def __init__(self):
         super().__init__()
@@ -2018,6 +2021,8 @@ class ZoomPreview(QWidget):
         # elsewhere.
         self._pointer: QPointF | None = None
         self._pan_key_held = False
+        self._pick_key_held = False
+        self._pick_armed = False
         self._update_pointer_feedback()
 
     def viewport(self) -> QWidget:
@@ -2124,6 +2129,46 @@ class ZoomPreview(QWidget):
         if held != self._pan_key_held:
             self._pan_key_held = held
             self._update_pointer_feedback()
+
+    def set_pick_key_held(self, held: bool) -> None:
+        """Track the pick key. While it is held, a click picks a pixel."""
+        held = bool(held)
+        if held != self._pick_key_held:
+            self._pick_key_held = held
+            self._refresh_pick_feedback()
+
+    def set_pick_armed(self, armed: bool) -> None:
+        """While armed, as for picking a hue, the next click picks a pixel."""
+        armed = bool(armed)
+        if armed != self._pick_armed:
+            self._pick_armed = armed
+            self._refresh_pick_feedback()
+
+    def picking(self) -> bool:
+        """
+        True when a left-click would pick the pixel under the pointer rather
+        than use the tool: the pick key is held or a pick is armed, the pan
+        key is not held, and no pan, stroke or gradient drag is in progress.
+        """
+        return (
+            (self._pick_key_held or self._pick_armed)
+            and self.click_callback is not None
+            and not self._pan_key_held
+            and not self.dragging
+            and not self._stroke_active
+            and self._gradient_drag is None
+        )
+
+    def _refresh_pick_feedback(self) -> None:
+        """Hide or restore the gradient handle highlight, then the cursor and brush outline."""
+        if self.tool == "gradient" and self._gradient_drag is None:
+            self._gradient_hover = (
+                None
+                if self.picking() or self._pointer is None
+                else self._gradient_hit(self._pointer)
+            )
+            self._view.update()
+        self._update_pointer_feedback()
 
     def set_erase_mode(self, erase: bool) -> None:
         self.erase_mode = bool(erase)
@@ -2326,16 +2371,17 @@ class ZoomPreview(QWidget):
             if self._gradient_drag is not None:
                 self._extend_gradient_drag(event.position())
                 return True
-            # Key presses go to the window with focus, so a pan key pressed or
-            # released over another window is only seen here.
+            # Key presses go to the window with focus, so a pan or pick key
+            # pressed or released over another window is only seen here.
             self.set_pan_key_held(self._pan_key_in(event))
+            self.set_pick_key_held(self._pick_key_in(event))
             if self.tool == "gradient":
                 self._set_gradient_hover(
                     None
-                    if self._pan_key_held
+                    if self._pan_key_held or self.picking()
                     else self._gradient_hit(event.position(), self._alt_held(event))
                 )
-            if self.tool == "brush" and not self._pan_key_held:
+            if self.tool == "brush" and not self._pan_key_held and not self.picking():
                 self._hover_erase = self.erase_mode != self._alt_held(event)
                 self._set_hover(event.position())
                 return True
@@ -2389,23 +2435,31 @@ class ZoomPreview(QWidget):
     def _pan_key_in(cls, event) -> bool:
         return bool(event.modifiers() & cls.PAN_MODIFIER)
 
+    @classmethod
+    def _pick_key_in(cls, event) -> bool:
+        return bool(event.modifiers() & cls.PICK_MODIFIER)
+
     def _update_pointer_feedback(self) -> None:
         """
         Set the cursor and the brush outline for the current tool and state:
-        a closed hand while panning or dragging part of the gradient, an
-        open hand over the gradient's start point and when a left-drag would
-        pan, a pointing hand over the gradient's end point and circles, and
-        otherwise a crosshair, with the brush outline at the pointer for the
-        brush. A stroke in progress keeps its crosshair and outline even if
-        the pan key is pressed.
+        a closed hand while panning or dragging part of the gradient; a
+        crosshair, without the brush outline, while a click would pick a
+        pixel; an open hand over the gradient's start point and when a
+        left-drag would pan; a pointing hand over the gradient's end point
+        and circles; and otherwise a crosshair, with the brush outline at the
+        pointer for the brush. A stroke in progress keeps its crosshair and
+        outline even if the pan key is pressed.
 
         Only cursors in MAC_NATIVE_CURSORS are used. Qt draws the other
         shapes from images on macOS, and converting those images can crash
         the script's process there (a trap in CoreGraphics' CGImageCreate).
         """
+        picking = self.picking()
         gradient_part = self._gradient_hover if self.tool == "gradient" else None
         if self.dragging or self._gradient_drag is not None:
             shape = Qt.CursorShape.ClosedHandCursor
+        elif picking:
+            shape = Qt.CursorShape.CrossCursor
         elif gradient_part == "move":
             shape = Qt.CursorShape.OpenHandCursor
         elif gradient_part in ("resize", "inner"):
@@ -2419,6 +2473,7 @@ class ZoomPreview(QWidget):
         show_brush = (
             self.tool == "brush"
             and not self.dragging
+            and not picking
             and (self._stroke_active or not self._pan_key_held)
             and self._pointer is not None
         )
@@ -3950,10 +4005,17 @@ class MaskedCurvesWindow(QMainWindow):
             and self.isActiveWindow()
         ):
             self.viewer.set_pan_key_held(etype == QEvent.Type.KeyPress)
+        if (
+            etype in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease)
+            and event.key() == Qt.Key.Key_Shift
+            and self.isActiveWindow()
+        ):
+            self.viewer.set_pick_key_held(etype == QEvent.Type.KeyPress)
         if etype == QEvent.Type.WindowDeactivate and watched is self:
             # Key releases go elsewhere once the window loses focus.
             self.end_original_peek()
             self.viewer.set_pan_key_held(False)
+            self.viewer.set_pick_key_held(False)
         return super().eventFilter(watched, event)
 
     def begin_original_peek(self) -> None:
@@ -4265,6 +4327,7 @@ class MaskedCurvesWindow(QMainWindow):
         )
 
     def on_pick_hue_toggled(self, checked: bool) -> None:
+        self.viewer.set_pick_armed(checked)
         if checked:
             self.statusBar().showMessage("Click the preview to pick a hue.")
         else:

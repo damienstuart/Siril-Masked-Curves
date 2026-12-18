@@ -194,6 +194,21 @@ steps stay the same, so Save mask followed by Send replays only once.
 Steps compose in float32, so a pixel changed by several steps is rounded to
 the image's data type only once, at the end.
 
+## Pointer feedback
+
+The preview's cursor shows what a left-click or drag will do: a closed hand
+while panning or dragging part of the gradient, an open hand where a drag
+would pan or over the gradient's center, a pointing hand over its other
+handles, and a crosshair elsewhere. While a click would pick a pixel (Shift
+held, or **Pick from image** armed for Color range) the cursor is a
+crosshair whatever the tool, and the brush outline and gradient handle
+highlights are hidden, so the point under the crosshair is the one picked.
+The pan key takes precedence, since a Cmd/Ctrl-click pans.
+
+Every cursor is one macOS provides natively (arrow, crosshair, open, closed
+and pointing hands). Qt draws other shapes from images on macOS, and
+converting those images can crash the script's process inside Siril.
+
 ## Blending and bit identity
 
 The curves blend into the image in proportion to the mask:

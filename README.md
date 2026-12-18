@@ -100,7 +100,8 @@ settings are stored separately and are kept.
    no source in use, the curves apply to the whole image.
 3. Shape the curves. Pick a channel, click the curve to add points and drag
    them. Shift-click the preview to add a point at the value of a feature you
-   want to change.
+   want to change. While Shift is held, the pointer over the preview is a
+   crosshair, whatever the tool, marking the pixel a click picks.
 4. Hold **Space** to compare with the original.
 5. Click **Apply** to keep this step. The curves reset, and the next step
    starts from the result: change the mask, shape new curves and apply again.
@@ -240,7 +241,7 @@ and `%APPDATA%\MaskedCurves\settings.ini` on Windows.
 | --- | --- |
 | Space (hold) | Show the original image |
 | M | Show or hide the mask |
-| Shift-click the preview | Add a curve point at the pixel's value |
+| Shift-click the preview | Add a curve point at the pixel's value (the pointer is a crosshair while Shift is held) |
 | Mouse wheel | Zoom about the pointer |
 | Drag (Pan tool), middle-drag, or Cmd/Ctrl-drag | Pan |
 | Drag (gradient Edit) | Move, resize or draw the gradient, or set its solid center |

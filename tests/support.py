@@ -301,7 +301,16 @@ class WindowDriver:
         self.app.processEvents()
 
     def hover(self, px: float, py: float) -> None:
-        QTest.mouseMove(self.viewer.viewport(), self.viewport_pos(px, py))
+        """
+        Move the pointer to preview pixel (px, py). It first steps one pixel
+        aside: Qt sends no move event when the pointer is already there,
+        which happens when an earlier test's window, at the same place on
+        screen, left the pointer at the same spot.
+        """
+        viewport = self.viewer.viewport()
+        target = self.viewport_pos(px, py)
+        QTest.mouseMove(viewport, target + QPoint(1, 1))
+        QTest.mouseMove(viewport, target)
         self.app.processEvents()
 
     def space(self, event_type: QEvent.Type) -> None:
