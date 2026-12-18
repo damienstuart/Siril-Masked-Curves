@@ -1,0 +1,7 @@
+# Test dependencies. PyQt6 matches the version Siril 1.4 installs for scripts.
+# astropy reads back the mask files the script writes, as an independent check.
+numpy
+scipy
+PyQt6==6.11.0
+pytest
+astropy
