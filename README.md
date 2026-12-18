@@ -55,13 +55,38 @@ single undoable step.
 
 ## Installation
 
+### Download
+
+Download `Masked_Curves.py` from the
+[latest release](https://github.com/damienstuart/Siril-Masked-Curves/releases/latest),
+or directly with this link:
+[Masked_Curves.py](https://github.com/damienstuart/Siril-Masked-Curves/releases/latest/download/Masked_Curves.py).
+
+From a terminal:
+
+```sh
+curl -LO https://github.com/damienstuart/Siril-Masked-Curves/releases/latest/download/Masked_Curves.py
+```
+
+The [releases page](https://github.com/damienstuart/Siril-Masked-Curves/releases)
+lists every version and its changes.
+
+To run the development version instead, clone the repository. The `main`
+branch can contain changes that are not yet released.
+
+```sh
+git clone https://github.com/damienstuart/Siril-Masked-Curves.git
+```
+
+### Install in Siril
+
 1. Put `Masked_Curves.py` in a folder listed under **Preferences → Scripts** in
-   Siril, or add this repository's folder to that list.
+   Siril, or add the cloned repository's folder to that list.
 2. Refresh the scripts list.
 3. Run **Masked_Curves** from the **Scripts** menu.
 
-To update, replace `Masked_Curves.py` with the newer file. Saved settings are
-stored separately and are kept.
+To update, replace `Masked_Curves.py` with the file from a newer release. Saved
+settings are stored separately and are kept.
 
 ## Usage
 
