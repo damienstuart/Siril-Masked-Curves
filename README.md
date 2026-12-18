@@ -7,6 +7,8 @@ gradient. You adjust the curves against a live preview, apply them as steps in
 the window, each through its own mask, and send the result back to Siril as a
 single undoable step.
 
+![The Masked Curves window: the RGB/K curve over the image's histogram, the mask source sections, and a live preview of a spiral galaxy](docs/images/masked-curves-window.jpg)
+
 ## Features
 
 - Curves for **RGB/K**, **red**, **green**, **blue**, **lightness** (CIE L*,
